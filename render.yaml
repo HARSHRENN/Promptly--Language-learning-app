@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: promptly-backend-api
+    runtime: docker
+    region: singapore
+    autoDeployTrigger: 'off'
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    # Paid compute is required for the persistent SQLite disk; applying this incurs charges.
+    plan: 0.5c-512mb
+    disk:
+      name: promptly-data
+      mountPath: /app/data
+      sizeGB: 1
+    healthCheckPath: /ready
+    envVars:
+      - key: PORT
+        value: 4100
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_PATH
+        value: /app/data/promptly.db
+      - key: ENABLE_DEMO
+        value: "false"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: CORS_ORIGINS
+        value: ""
+      # Add GOOGLE_CLOUD_API_KEY securely in Render to enable live scanning.
