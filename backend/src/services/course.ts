@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { AppDatabase } from '../db/types.js';
 
 export const LANGUAGES = ['English', 'Spanish', 'German', 'Hindi'] as const;
 export type CourseLanguage = typeof LANGUAGES[number];
@@ -72,11 +72,11 @@ export function localizeContent(content: Record<string, any>, native: string, ta
   if (content.takeaways) result.takeaways = content.takeaways.map((item: string) => item.replace('Scan café menus with the camera', 'Review café vocabulary'));
   return result;
 }
-export function getCourse(db: DatabaseSync, userId: number): { native: string; target: string } {
+export function getCourse(db: AppDatabase, userId: number): { native: string; target: string } {
   const row = db.prepare('SELECT native_language, target_language FROM users WHERE id = ?').get(userId) as { native_language: string; target_language: string };
   return { native: row.native_language, target: row.target_language };
 }
-export function seedCourseVocabulary(db: DatabaseSync, userId: number, native: string, target: string) {
+export function seedCourseVocabulary(db: AppDatabase, userId: number, native: string, target: string) {
   if (db.prepare('SELECT id FROM words WHERE user_id = ? AND source_lang = ? AND target_lang = ? LIMIT 1').get(userId, target, native)) return;
   const insert = db.prepare(`INSERT INTO words (user_id, source_word, translated_word, source_lang, target_lang, category, category_icon)
     VALUES (?, ?, ?, ?, ?, ?, ?)`);

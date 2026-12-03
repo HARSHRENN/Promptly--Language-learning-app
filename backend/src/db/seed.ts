@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { DatabaseSync } from 'node:sqlite';
+import type { AppDatabase } from '../db/types.js';
 import { translateCourseWord } from '../services/course.js';
 
 function formatDateOffset(daysOffset: number): string {
@@ -33,7 +33,7 @@ export function getCurrentWeekDates(): { dayLabel: string; date: string; isToday
   });
 }
 
-export function seedLessonsAndBadges(db: DatabaseSync): void {
+export function seedLessonsAndBadges(db: AppDatabase): void {
   const existingLessons = db.prepare('SELECT COUNT(*) as count FROM lessons').get() as { count: number };
   if (existingLessons.count === 0) {
     const lessonsData = [
@@ -475,7 +475,7 @@ export function seedLessonsAndBadges(db: DatabaseSync): void {
   }
 }
 
-export function seedDemoUserIfNeeded(db: DatabaseSync): number {
+export function seedDemoUserIfNeeded(db: AppDatabase): number {
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get('alex@promptly.app') as { id: number } | undefined;
   if (existing) {
     db.prepare("UPDATE users SET native_language = 'Hindi', target_language = 'English' WHERE id = ?").run(existing.id);
@@ -495,7 +495,7 @@ export function seedDemoUserIfNeeded(db: DatabaseSync): number {
   return userId;
 }
 
-export function seedUserStarterData(db: DatabaseSync, userId: number, isRichDemo = false): void {
+export function seedUserStarterData(db: AppDatabase, userId: number, isRichDemo = false): void {
   // Seed Airport lesson progress to 39% (Warm-up done, Vocabulary done, Grammar in_progress) matching Slide 2
   const upsertStep = db.prepare(`
     INSERT OR REPLACE INTO user_lesson_steps (user_id, lesson_id, step_id, status, score)

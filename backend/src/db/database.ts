@@ -1,23 +1,34 @@
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import LibsqlDatabase from 'libsql';
+import type { AppDatabase } from './types.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
-let dbInstance: DatabaseSync | null = null;
+let dbInstance: AppDatabase | null = null;
 
-export function initDatabase(dbPath?: string): DatabaseSync {
+export function initDatabase(dbPath?: string): AppDatabase {
+  const remoteUrl = dbPath === undefined ? process.env.TURSO_DATABASE_URL : undefined;
+  const useLibsql = Boolean(remoteUrl) || process.env.DATABASE_DRIVER === 'libsql';
   const targetPath = (dbPath ?? process.env.DATABASE_PATH) || path.resolve(process.cwd(), 'data/promptly.db');
 
-  if (targetPath !== ':memory:') {
+  if (!remoteUrl && targetPath !== ':memory:') {
     const dir = path.dirname(targetPath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
   }
 
-  const db = new DatabaseSync(targetPath);
+  // Remote mode writes directly to Turso. Never fall back to an ephemeral local file.
+  const remoteOptions = { authToken: process.env.TURSO_AUTH_TOKEN, timeout: 10 };
+  const libsql = useLibsql ? new LibsqlDatabase(remoteUrl ?? targetPath, remoteOptions) : null;
+  const db: AppDatabase = libsql ? {
+    prepare: (sql) => libsql.prepare<SQLInputValue[]>(sql),
+    exec: (sql) => { libsql.exec(sql); },
+    close: () => { libsql.close(); },
+  } : new DatabaseSync(targetPath);
   db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA busy_timeout = 5000;');
-  if (targetPath !== ':memory:') {
+  if (!remoteUrl) db.exec('PRAGMA busy_timeout = 5000;');
+  if (!remoteUrl && targetPath !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
   }
 
@@ -211,7 +222,7 @@ export function initDatabase(dbPath?: string): DatabaseSync {
   return db;
 }
 
-export function getDb(): DatabaseSync {
+export function getDb(): AppDatabase {
   if (!dbInstance) {
     return initDatabase();
   }

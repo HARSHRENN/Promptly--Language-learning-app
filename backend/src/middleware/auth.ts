@@ -43,18 +43,30 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   }
 
   const token = header.slice('Bearer '.length).trim();
+  let decoded: { userId: number; email: string; jti: string };
   try {
-    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'], issuer: 'promptly-api', audience: 'promptly-app' });
-    if (typeof decoded === 'string' || !Number.isSafeInteger(decoded.userId) || typeof decoded.email !== 'string' || typeof decoded.jti !== 'string') {
+    const claims = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'], issuer: 'promptly-api', audience: 'promptly-app' });
+    if (typeof claims === 'string' || !Number.isSafeInteger(claims.userId) || typeof claims.email !== 'string' || typeof claims.jti !== 'string') {
       throw new Error('Invalid token claims');
     }
+    decoded = { userId: claims.userId, email: claims.email, jti: claims.jti };
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired token' });
+    return;
+  }
+  try {
     const session = getDb().prepare(`SELECT s.id FROM auth_sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ? AND s.user_id = ? AND s.expires_at > ? AND u.email = ?`)
       .get(decoded.jti, decoded.userId, Date.now(), decoded.email);
-    if (!session || (!demoEnabled() && decoded.email === 'alex@promptly.app')) throw new Error('Session revoked');
-    req.user = { userId: decoded.userId, email: decoded.email, sessionId: decoded.jti };
-    next();
+    if (!session || (!demoEnabled() && decoded.email === 'alex@promptly.app')) {
+      res.status(401).json({ error: 'Invalid or expired token' });
+      return;
+    }
   } catch {
-    res.status(401).json({ error: 'Invalid or expired token' });
+    // A hosted database outage must not be mistaken for revoked credentials.
+    res.status(503).json({ error: 'Account service is temporarily unavailable. Please try again.' });
+    return;
   }
+  req.user = { userId: decoded.userId, email: decoded.email, sessionId: decoded.jti };
+  next();
 }

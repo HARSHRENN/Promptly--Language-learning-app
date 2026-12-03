@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { AppDatabase } from '../db/types.js';
 import { getCurrentWeekDates } from '../db/seed.js';
 
 export function todayIso(): string {
@@ -6,7 +6,7 @@ export function todayIso(): string {
 }
 
 export function recordStudyActivity(
-  db: DatabaseSync,
+  db: AppDatabase,
   userId: number,
   deltas: { lessons?: number; words?: number; minutes?: number }
 ): { streakDays: number; unlockedBadgeIds: string[] } {
@@ -64,7 +64,7 @@ export function recordStudyActivity(
   return { streakDays, unlockedBadgeIds };
 }
 
-export function evaluateAndUnlockBadges(db: DatabaseSync, userId: number): string[] {
+export function evaluateAndUnlockBadges(db: AppDatabase, userId: number): string[] {
   const newlyUnlocked: string[] = [];
 
   const wordsSaved = (db.prepare('SELECT COUNT(*) as c FROM words WHERE user_id = ?').get(userId) as { c: number }).c;
@@ -108,7 +108,7 @@ export function evaluateAndUnlockBadges(db: DatabaseSync, userId: number): strin
   return newlyUnlocked;
 }
 
-export function buildProgressSummary(db: DatabaseSync, userId: number) {
+export function buildProgressSummary(db: AppDatabase, userId: number) {
   const user = db
     .prepare(
       'SELECT id, name, daily_lesson_goal, daily_word_goal, streak_days, longest_streak, last_study_date FROM users WHERE id = ?'

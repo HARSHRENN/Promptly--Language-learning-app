@@ -6,12 +6,8 @@ services:
     autoDeployTrigger: 'off'
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    # Paid compute is required for the persistent SQLite disk; applying this incurs charges.
-    plan: 0.5c-512mb
-    disk:
-      name: promptly-data
-      mountPath: /app/data
-      sizeGB: 1
+    # Free API compute; durable account data is stored externally in Turso.
+    plan: free
     healthCheckPath: /ready
     envVars:
       - key: PORT
@@ -20,8 +16,10 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
-      - key: DATABASE_PATH
-        value: /app/data/promptly.db
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: ENABLE_DEMO
         value: "false"
       - key: TRUST_PROXY_HOPS
